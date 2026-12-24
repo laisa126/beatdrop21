@@ -1,0 +1,132 @@
+name: Android
+
+# Every push to main is tested and built. A tag such as v2.0.1 also publishes a release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tags must look like v2.0.1"; exit 1; }
+          IFS=. read -r A B C <<< "$V"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((10#$A * 10000 + 10#$B * 100 + 10#$C))" >> "$GITHUB_ENV"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            [[ "$GITHUB_REF" == refs/tags/* ]] && { echo "::error::The signing secrets are missing"; exit 1; }
+            echo "::notice::No signing key here, so this build uses the debug key"; exit 0
+          fi
+          mkdir -p keystore
+          echo "$KEYSTORE_BASE64" | base64 -d > keystore/beatdrop-release.jks
+          printf 'storeFile=beatdrop-release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEYSTORE_PASSWORD" > keystore/keystore.properties
+
+      - name: Tests
+        run: ./gradlew testDebugUnitTest --tests '*EngineTest' --tests '*DataTest' -Dorg.gradle.jvmargs=-Xmx4g
+
+      - name: Build
+        run: |
+          mkdir -p apk
+          ./gradlew assembleRelease -PnoMinify=true -Dorg.gradle.jvmargs=-Xmx4g
+          cp app/build/outputs/apk/release/app-release.apk apk/BeatDrop.apk
+          ./gradlew assembleRelease -Dorg.gradle.jvmargs=-Xmx4g
+          cp app/build/outputs/apk/release/app-release.apk apk/BeatDrop-small.apk
+          T=$(ls -d "$ANDROID_HOME"/build-tools/35.0.0)
+          for f in apk/*.apk; do "$T/apksigner" verify --print-certs "$f" | grep SHA-256; done
+          ls -l apk
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -rf keystore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: apk/
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
+
+  phone:
+    name: Run on Android ${{ matrix.android }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "8", api: 26, target: default }
+          - { android: "14", api: 34, target: google_apis }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+          path: apk
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 4096M
+          script: bash .github/phone.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: phone-android-${{ matrix.android }}
+          path: phone/
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, phone]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+          path: apk
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd apk && sha256sum *.apk > SHA256SUMS.txt && cd ..
+          gh release create "$GITHUB_REF_NAME" apk/* --verify-tag --title "BeatDrop ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

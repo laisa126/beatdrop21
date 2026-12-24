@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Podcast publishers still redirect through plain http in places; everything BeatDrop itself calls is https. -->
+<network-security-config><base-config cleartextTrafficPermitted="true" /></network-security-config>
