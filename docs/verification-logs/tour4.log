@@ -1,0 +1,52 @@
+android.os.ServiceManager$ServiceNotFoundException: No service published for: media_metrics
+	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:203)
+	at android.app.SystemServiceRegistry$131.createService(SystemServiceRegistry.java:1577)
+	at android.app.SystemServiceRegistry$131.createService(SystemServiceRegistry.java:1572)
+	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:2231)
+	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1812)
+	at android.app.ContextImpl.getSystemService(ContextImpl.java:2241)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at org.robolectric.shadows.ShadowContextImpl$_ContextImpl_$$Reflector8.getSystemService(Unknown Source)
+	at org.robolectric.shadows.ShadowContextImpl.getSystemService(ShadowContextImpl.java:84)
+	at android.app.ContextImpl.getSystemService(ContextImpl.java)
+	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:936)
+	at androidx.media3.exoplayer.analytics.MediaMetricsListener.create(MediaMetricsListener.java:104)
+	at androidx.media3.exoplayer.ExoPlayerImpl$Api31.registerMediaMetricsListener(ExoPlayerImpl.java:3406)
+	at androidx.media3.exoplayer.ExoPlayerImpl.<init>(ExoPlayerImpl.java:354)
+	at androidx.media3.exoplayer.ExoPlayer$Builder.build(ExoPlayer.java:1353)
+	at com.laisadevstudio.beatdrop.playback.PlayerEngine$Deck.<init>(PlayerEngine.kt:79)
+	at com.laisadevstudio.beatdrop.playback.PlayerEngine.<init>(PlayerEngine.kt:84)
+	at com.laisadevstudio.beatdrop.Graph.<init>(BeatDropApp.kt:34)
+	at com.laisadevstudio.beatdrop.BeatDropApp.onCreate(BeatDropApp.kt:44)
+	at android.app.Instrumentation.callApplicationOnCreate(Instrumentation.java:1386)
+	at org.robolectric.android.internal.RoboMonitoringInstrumentation.callApplicationOnCreate(RoboMonitoringInstrumentation.java:153)
+	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$installAndCreateApplication$2(AndroidTestEnvironment.java:385)
+	at org.robolectric.util.PerfStatsCollector.measure(PerfStatsCollector.java:82)
+	at org.robolectric.android.internal.AndroidTestEnvironment.installAndCreateApplication(AndroidTestEnvironment.java:383)
+	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$createApplicationSupplier$0(AndroidTestEnvironment.java:262)
+	at org.robolectric.util.PerfStatsCollector.measure(PerfStatsCollector.java:51)
+	at org.robolectric.android.internal.AndroidTestEnvironment.lambda$createApplicationSupplier$1(AndroidTestEnvironment.java:259)
+	at com.google.common.base.Suppliers$NonSerializableMemoizingSupplier.get(Suppliers.java:200)
+	at org.robolectric.RuntimeEnvironment.lambda$getApplication$0(RuntimeEnvironment.java:71)
+	at org.robolectric.shadows.ShadowInstrumentation.runOnMainSyncNoIdle(ShadowInstrumentation.java:1190)
+	at org.robolectric.RuntimeEnvironment.getApplication(RuntimeEnvironment.java:71)
+	at org.robolectric.android.internal.AndroidTestEnvironment.setUpApplicationState(AndroidTestEnvironment.java:230)
+	at org.robolectric.RobolectricTestRunner.beforeTest(RobolectricTestRunner.java:284)
+	at org.robolectric.internal.SandboxTestRunner$2.lambda$evaluate$2(SandboxTestRunner.java:279)
+	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThread$0(Sandbox.java:104)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+FEED trending=59 albums=30 fresh=30 artists=42 playlists=30 mixes=[Electronic mix:25, Chill mix:25] weekly=30 err=null
+STEP ok home2
+STEP ok search
+STEP ok album
+STEP ok artist
+STATE PlayerState(track=Track(key=audius:ZOWv4G4, title=Trap Jumpin, artist=RXPHY, source=AUDIUS, artistId=audius:nQN3L, album=null, albumId=null, artwork=https://v.monophonic.digital/content/baeaaaiqseaa7bdbngwxbe3g63gmkcygnvppod4ibgtarbvom7x3awf4ruqhaa/480x480.jpg#https://val016.open-audio-validator.com|https://val008.open-audio-validator.com|https://val003.open-audio-validator.com, durationMs=164000, access=FULL, genre=Hip-Hop/Rap, mood=Cool, bpm=140, musicalKey=G flat minor, isrc=null, year=2026, trackNo=0, explicit=false, license=null, webUrl=https://audius.co/wreckitraph/trap-jumpin, streams=[StreamVariant(url=https://api.audius.co/v1/tracks/ZOWv4G4/stream?app_name=BeatDrop, format=mp3, kbps=320, size=0, lossless=false)], downloadUrl=null, popularity=1515, localUri=null, folder=null, sizeBytes=0, videoUrl=null, description=Trap Jump - GXTHESTALLION), index=0, playing=true, buffering=false, durationMs=164616, repeat=OFF, shuffle=false, speed=1.0, format=MP3  320 kbps  48.0 kHz, fromDevice=false, context=Trending, onAir=null) pos=0 queue=59
+STEP ok play
+STEP ok lyrics
+STEP ok queue
+STEP ok menu
+RUN=1 FAIL=0 IGNORED=0
+EXIT=0
