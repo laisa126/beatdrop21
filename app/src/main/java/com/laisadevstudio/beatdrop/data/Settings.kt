@@ -2,6 +2,7 @@ package com.laisadevstudio.beatdrop.data
 
 import android.content.Context
 import com.laisadevstudio.beatdrop.core.AppJson
+import com.laisadevstudio.beatdrop.core.EnergyArc
 import com.laisadevstudio.beatdrop.core.Quality
 import com.laisadevstudio.beatdrop.core.Source
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,7 @@ data class Prefs(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val accent: Long = 0xFFFF4F3A,
     val dynamicColor: Boolean = true,
-    val backdrop: Backdrop = Backdrop.ARTWORK,
+    val backdrop: Backdrop = Backdrop.PLAIN,
     val backdropImage: String? = null,
     val glass: Float = 0.7f,
     val reduceTransparency: Boolean = false,
@@ -47,6 +48,15 @@ data class Prefs(
     val autoplay: Boolean = true,
     val pauseOnUnplug: Boolean = true,
     val fadeOnPause: Boolean = true,
+    // DJ mode: these only affect playback while the DJ page is open.
+    val djAutoMix: Boolean = true,
+    val djBeatSync: Boolean = true,
+    val djSmartQueue: Boolean = false,
+    val djCrossfadeSec: Int = 8,
+    val djEnergyArc: EnergyArc = EnergyArc.PEAK,
+    val djMinimumPlayMs: Long = 120_000L,
+    // Keep catalogue browsing, but never queue a 30 second preview when full songs are requested.
+    val stripPreviews: Boolean = true,
     // Streaming
     val sources: Set<Source> = setOf(Source.AUDIUS, Source.ARCHIVE, Source.PODCAST, Source.RADIO, Source.DEEZER, Source.ITUNES),
     val wifiQuality: Quality = Quality.HIGH,

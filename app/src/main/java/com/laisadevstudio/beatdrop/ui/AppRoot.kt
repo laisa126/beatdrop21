@@ -38,6 +38,7 @@ import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.laisadevstudio.beatdrop.Graph
 import com.laisadevstudio.beatdrop.R
+import com.laisadevstudio.beatdrop.core.Track
 import com.laisadevstudio.beatdrop.data.Backdrop
 import com.laisadevstudio.beatdrop.data.DlState
 import com.laisadevstudio.beatdrop.ui.player.MiniHeight
@@ -62,11 +63,11 @@ fun AppRoot(g: Graph, start: String = "home", onReady: (AppState) -> Unit = {}) 
         CompositionLocalProvider(LocalApp provides app) {
             Box(Modifier.fillMaxSize().background(c.bg)) {
                 if (!prefs.onboarded) { Ambient(Modifier.fillMaxSize()); Onboarding(); Sheets(app); Toasts(app, 24.dp); return@Box }
-                val all = rememberGlassBackdrop(); val page = rememberGlassBackdrop(); val ambient = rememberGlassBackdrop(); val route = nav.currentBackStackEntryAsState().value?.destination?.route; val full = route == "video"
+                val all = rememberGlassBackdrop(); val page = rememberGlassBackdrop(); val ambient = rememberGlassBackdrop(); val route = nav.currentBackStackEntryAsState().value?.destination?.route; val full = route == "video" || route == "dj"
                 val bottomInset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(); val bar = 66.dp; val barBottom = bottomInset.coerceAtLeast(10.dp) + bar + 8.dp; val hasMini = state.track != null
                 Box(Modifier.fillMaxSize().glassSource(all)) {
                     Box(Modifier.fillMaxSize().glassSource(page)) {
-                        Ambient(Modifier.fillMaxSize().glassSource(ambient))
+                        Ambient(Modifier.fillMaxSize().glassSource(ambient), state.track)
                         CompositionLocalProvider(LocalBottom provides (if (hasMini) barBottom + MiniHeight + 8.dp else barBottom), LocalBackdrop provides null, LocalAmbient provides ambient) { Routes(nav, start) }
                     }
                     if (!full) CompositionLocalProvider(LocalBackdrop provides page) {
@@ -82,18 +83,38 @@ fun AppRoot(g: Graph, start: String = "home", onReady: (AppState) -> Unit = {}) 
     }
 }
 
-/** The quiet colour field behind every page. Drawn with gradients, so it costs almost nothing. */
+/** Plain while idle; the playing cover becomes a quiet, blurred field behind every page. */
 @Composable
-fun Ambient(modifier: Modifier) {
+fun Ambient(modifier: Modifier, track: Track? = null) {
     val c = Bd.colors; val p = LocalPrefs.current; val a = LocalArtColors.current
-    val first by animateColorAsState(if (p.backdrop == Backdrop.ARTWORK && a != null) a.b else c.accent, tween(900), label = "one"); val second by animateColorAsState(if (p.backdrop == Backdrop.ARTWORK && a != null) a.a else c.accent, tween(900), label = "two")
-    val k = when { p.backdrop == Backdrop.PLAIN -> 0f; c.bg == Color.Black -> 0.15f; c.dark -> 0.3f; else -> 0.26f }
+    val model = art(track)
+    val artwork = p.backdrop == Backdrop.ARTWORK && model != null
+    val first by animateColorAsState(if (artwork && a != null) a.b else c.accent, tween(900), label = "one")
+    val second by animateColorAsState(if (artwork && a != null) a.a else c.accent, tween(900), label = "two")
+    val k = when {
+        p.backdrop == Backdrop.PLAIN || (p.backdrop == Backdrop.ARTWORK && !artwork) -> 0f
+        c.bg == Color.Black -> 0.15f
+        c.dark -> 0.3f
+        else -> 0.26f
+    }
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawRect(c.bg)
-            if (k > 0f) { drawRect(Brush.radialGradient(listOf(first.copy(alpha = k), Color.Transparent), Offset(size.width * 0.1f, 0f), size.width * 1.15f)); drawRect(Brush.radialGradient(listOf(second.copy(alpha = k * 0.75f), Color.Transparent), Offset(size.width, size.height * 0.16f), size.width * 0.95f)) }
+        if (artwork) {
+            coil.compose.AsyncImage(model, null, Modifier.fillMaxSize().graphicsLayer {
+                alpha = 0.34f
+                if (Build.VERSION.SDK_INT >= 31) renderEffect = BlurEffect(28f, 28f, TileMode.Clamp)
+            }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         }
-        if (p.backdrop == Backdrop.IMAGE && p.backdropImage != null) { coil.compose.AsyncImage(java.io.File(p.backdropImage), null, Modifier.fillMaxSize().let { if (Build.VERSION.SDK_INT >= 31) it.graphicsLayer { renderEffect = BlurEffect(36f, 36f, TileMode.Clamp) } else it }, contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.fillMaxSize().background(c.bg.copy(alpha = if (c.dark) 0.68f else 0.74f))) }
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(if (artwork) c.bg.copy(alpha = 0.70f) else c.bg)
+            if (k > 0f) {
+                drawRect(Brush.radialGradient(listOf(first.copy(alpha = k), Color.Transparent), Offset(size.width * 0.1f, 0f), size.width * 1.15f))
+                drawRect(Brush.radialGradient(listOf(second.copy(alpha = k * 0.75f), Color.Transparent), Offset(size.width, size.height * 0.16f), size.width * 0.95f))
+            }
+        }
+        if (p.backdrop == Backdrop.IMAGE && p.backdropImage != null) {
+            coil.compose.AsyncImage(java.io.File(p.backdropImage), null, Modifier.fillMaxSize().let { if (Build.VERSION.SDK_INT >= 31) it.graphicsLayer { renderEffect = BlurEffect(36f, 36f, TileMode.Clamp) } else it }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(c.bg.copy(alpha = if (c.dark) 0.68f else 0.74f)))
+        }
     }
 }
 
@@ -107,7 +128,7 @@ private fun Routes(nav: androidx.navigation.NavHostController, start: String) {
         fun page(route: String, f: @Composable (String) -> Unit) = composable("$route/{x}", listOf(navArgument("x") { type = NavType.StringType })) { f(it.arguments?.getString("x").orEmpty()) }
         page("album") { AlbumScreen(it) }; page("artist") { ArtistScreen(it) }; page("playlist") { PlaylistScreen(it.toLongOrNull() ?: 0) }; page("shelf") { ShelfScreen(it) }; page("songs") { FeedSongs(it) }; page("mood") { MoodScreen(it) }; page("genre") { GenreScreen(it) }; page("smart") { SmartScreen(it) }; page("settings") { SettingsPage(it) }
         page("folder") { f -> LocalList(f.substringAfterLast('/'), f) { it.folder == f } }; page("libgenre") { g -> LocalList(g, null) { it.genre == g } }; page("list") { k -> val (t, l) = shelves[k] ?: ("Albums" to emptyList()); AlbumGrid(t, l) }
-        composable("genres") { GenresScreen() }; composable("radio") { RadioScreen() }; composable("history") { HistoryScreen() }; composable("stats") { StatsScreen() }; composable("storage") { StorageScreen() }; composable("equalizer") { EqualizerScreen() }; composable("licenses") { LicensesScreen() }; composable("video") { VideoScreen() }
+        composable("genres") { GenresScreen() }; composable("radio") { RadioScreen() }; composable("history") { HistoryScreen() }; composable("stats") { StatsScreen() }; composable("storage") { StorageScreen() }; composable("equalizer") { EqualizerScreen() }; composable("licenses") { LicensesScreen() }; composable("video") { VideoScreen() }; composable("dj") { DjModeScreen() }
     }
 }
 

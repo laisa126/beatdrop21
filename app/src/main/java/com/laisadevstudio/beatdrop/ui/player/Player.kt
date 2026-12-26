@@ -137,13 +137,17 @@ private fun MovingCover(t: Track, modifier: Modifier, corner: Dp, p: Float, pane
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { if (live) { buzz(Buzz.SUCCESS); if (app.engine.state.value.track?.key !in app.library.likedKeys.value) app.engine.state.value.track?.let { app.library.toggleLike(it) }; scope.launch { heart.snapTo(0f); heart.animateTo(1f, Motion.bouncy(still)); heart.animateTo(0f, tween(260, 260)) } } }, onTap = { if (app.pane != Pane.ART) app.pane = Pane.ART else if (live) hud = !hud }) }
             .pointerInput(Unit) {
                 // Left and right change the song; upwards opens the queue. Downwards is left to the player surface.
-                var dx = 0f; var dy = 0f; var side = 0
-                detectDragGestures(onDragStart = { dx = 0f; dy = 0f; side = 0 }, onDragCancel = { scope.launch { x.animateTo(0f, Motion.soft(still)) } }, onDragEnd = {
-                    if (side == 1) { val go = abs(x.value) > w * 0.22f; if (go) { buzz(Buzz.TAP); if (x.value < 0) app.engine.next() else app.engine.previous() }; scope.launch { if (go && !still) { x.snapTo(-x.value * 0.6f) }; x.animateTo(0f, Motion.soft(still)) } }
+                var dx = 0f; var dy = 0f; var side = 0; var velocity = 0f; var lastNanos = 0L
+                detectDragGestures(onDragStart = { dx = 0f; dy = 0f; side = 0; velocity = 0f; lastNanos = System.nanoTime() }, onDragCancel = { velocity = 0f; scope.launch { x.animateTo(0f, Motion.soft(still)) } }, onDragEnd = {
+                    if (side == 1) { val go = abs(x.value) > w * 0.22f; if (go) { buzz(Buzz.TAP); if (x.value < 0) app.engine.next() else app.engine.previous() }; scope.launch { if (go && !still) { x.snapTo(-x.value * 0.6f) }; x.animateTo(0f, if (still) snap() else spring(dampingRatio = 0.82f, stiffness = 320f), initialVelocity = velocity) } }
                     else if (side == 2 && dy < -60) { buzz(Buzz.TAP); app.pane = Pane.QUEUE } else if (side == 3) scope.launch { val open = dy < size.height * 0.45f; app.expand.animateTo(if (open) 1f else 0f, Motion.soft(still)) }
                 }) { ch, d ->
                     if (!live) return@detectDragGestures
-                    ch.consume(); dx += d.x; dy += d.y
+                    ch.consume()
+                    val now = System.nanoTime()
+                    if (lastNanos > 0L && now > lastNanos) velocity = (d.x * 1_000_000_000f / (now - lastNanos)).coerceIn(-12_000f, 12_000f)
+                    lastNanos = now
+                    dx += d.x; dy += d.y
                     if (side == 0) side = if (abs(dx) > abs(dy)) 1 else if (dy < 0) 2 else 3
                     if (side == 1) scope.launch { x.snapTo(x.value + d.x) } else if (side == 3) scope.launch { app.expand.snapTo((1f - dy.coerceAtLeast(0f) / travel).coerceIn(0f, 1f)) }
                 }

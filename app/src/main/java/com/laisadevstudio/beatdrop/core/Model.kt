@@ -68,6 +68,10 @@ data class Track(
 @Serializable
 enum class CollectionKind(val label: String) { ALBUM("Album"), SINGLE("Single"), PLAYLIST("Playlist"), PODCAST("Podcast"), MIX("Mix") }
 
+/** The direction of the DJ energy curve. Unknown tempo metadata is never invented. */
+@Serializable
+enum class EnergyArc(val label: String) { WARM_UP("Warm up"), PEAK("Peak"), CHILL("Chill") }
+
 @Serializable
 data class Album(
     val id: String,

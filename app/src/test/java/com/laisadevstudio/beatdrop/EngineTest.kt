@@ -38,6 +38,14 @@ class EngineTest {
     private fun pump(ms: Long, until: () -> Boolean = { false }): Boolean { repeat((ms / 8).toInt()) { if (until()) return true; Thread.sleep(2); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(8)) }; return until() }
     private fun order() = e.queue.value.map { it.track.key.removePrefix("local:").toInt() }
     private fun titles() = e.state.value.track?.title
+    /** Reads the actual spare deck rather than trusting the DJ label or a queue mirror. */
+    private fun preloadedKey(): String? {
+        val field = PlayerEngine::class.java.getDeclaredField("spare").apply { isAccessible = true }
+        val deck = field.get(e) ?: return null
+        val player = deck.javaClass.getDeclaredMethod("getPlayer").apply { isAccessible = true }.invoke(deck) as androidx.media3.exoplayer.ExoPlayer
+        if (player.mediaItemCount == 0) return null
+        return (player.getMediaItemAt(0).localConfiguration?.tag as? QueueItem)?.track?.key
+    }
 
     @Before fun ready() { g.settings.update { it.copy(autoplay = false, fadeOnPause = false) }; pump(600) }
     @After fun done() { e.clear(); pump(100) }
@@ -99,6 +107,66 @@ class EngineTest {
 
     @Test fun `smart order separates the same artist`() {
         e.play(listOf(song(1, artist = "A", bpm = 120), song(2, artist = "A", bpm = 121), song(3, artist = "B", bpm = 122), song(4, artist = "A", bpm = 123), song(5, artist = "C", bpm = 124)), 0); pump(300); assertTrue(e.smartOrder()); pump(200); val a = e.queue.value.map { it.track.artist }; assertEquals("A", a[0]); assertNotEquals(a[0], a[1]); assertEquals(5, a.size)
+    }
+
+    @Test fun `DJ next and preload follow reorder and removal`() {
+        g.settings.update { it.copy(autoplay = false, fadeOnPause = false, djAutoMix = false, djSmartQueue = false) }
+        e.play(songs(4, 8.0).mapIndexed { i, t -> t.copy(bpm = 120 + i) }, 0)
+        assertTrue(pump(1000) { e.state.value.playing && !e.state.value.buffering })
+        e.enterDjMode(); pump(500)
+        assertEquals("local:2", e.dj.value.next?.key)
+        assertEquals("local:2", preloadedKey())
+        e.move(2, 1); pump(500)
+        assertEquals(listOf(1, 3, 2, 4), order())
+        assertEquals("local:3", e.dj.value.next?.key)
+        assertEquals("local:3", preloadedKey())
+        e.removeAt(1); pump(500)
+        assertEquals(listOf(1, 2, 4), order())
+        assertEquals("local:2", e.dj.value.next?.key)
+        assertEquals("local:2", preloadedKey())
+        e.clearUpcoming(); pump(500)
+        assertNull(e.dj.value.next)
+        assertNull(preloadedKey())
+    }
+
+    @Test fun `DJ AutoMix uses the edited next queue item`() {
+        g.settings.update { it.copy(autoplay = false, fadeOnPause = false, djAutoMix = true, djBeatSync = true, djSmartQueue = false, djMinimumPlayMs = 0) }
+        e.setDjCrossfadeSec(2)
+        e.play(songs(3, 8.0).mapIndexed { i, t -> t.copy(bpm = 128 + i * 2) }, 0)
+        assertTrue(pump(1000) { e.state.value.playing && !e.state.value.buffering })
+        e.enterDjMode(); e.removeAt(1); pump(300)
+        assertEquals(listOf(1, 3), order())
+        assertEquals("local:3", e.dj.value.next?.key)
+        var handovers = 0; e.onPlayerChanged = { handovers++ }
+        e.seek(5000)
+        assertTrue("edited next song should take over", pump(12000) { titles() == "Song 3" })
+        assertEquals(1, handovers)
+        assertEquals(listOf(1, 3), order())
+        assertEquals("Song 3", titles())
+    }
+
+    @Test fun `ordinary smart order preserves non-DJ contents after edits`() {
+        g.settings.update { it.copy(autoplay = false, fadeOnPause = false, stripPreviews = false, djSmartQueue = false) }
+        val tracks = listOf(
+            song(1, 8.0, bpm = 120),
+            song(2, 8.0, bpm = 121).copy(source = Source.PODCAST),
+            song(3, 8.0, bpm = 122).copy(source = Source.DEEZER, access = Access.PREVIEW),
+            song(4, 8.0, bpm = 123),
+        )
+        e.play(tracks, 0); pump(500)
+        val originalKeys = e.queue.value.map { it.track.key }.toSet()
+        assertEquals(tracks.map { it.key }.toSet(), originalKeys)
+        assertTrue(e.smartOrder()); pump(300)
+        assertEquals(originalKeys, e.queue.value.map { it.track.key }.toSet())
+        assertEquals("Song 1", titles())
+        e.move(3, 1); pump(300)
+        val movedKeys = e.queue.value.map { it.track.key }.toSet()
+        assertTrue(e.smartOrder()); pump(300)
+        assertEquals(movedKeys, e.queue.value.map { it.track.key }.toSet())
+        e.removeAt(1); pump(300)
+        val remainingKeys = e.queue.value.map { it.track.key }.toSet()
+        assertTrue(e.smartOrder()); pump(300)
+        assertEquals(remainingKeys, e.queue.value.map { it.track.key }.toSet())
     }
 
     /** What the notification, lock screen, Bluetooth and headset buttons do: talk to the media session, not to the app. */

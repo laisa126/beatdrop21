@@ -46,6 +46,7 @@ fun LibraryScreen() {
 
     Page("Library", back = false, state = rememberLazyListState(), actions = {
         GlassIcon(if (find == null) R.drawable.ic_magnifying_glass else R.drawable.ic_x, if (find == null) "Search your library" else "Close search") { find = if (find == null) "" else null }
+        GlassIcon(R.drawable.ic_dj, "DJ mode") { app.go("dj") }
         GlassIcon(R.drawable.ic_plus, "Create or import") { app.sheet { SheetTitle("Add to library"); MenuRow(R.drawable.ic_playlist, "New playlist") { app.swapSheet { NewPlaylist() } }; MenuRow(R.drawable.ic_sparkle, "Smart playlist", "Fills itself from rules you choose") { app.swapSheet(true) { SmartPlaylist() } }; MenuRow(R.drawable.ic_file_arrow_down, "Import a playlist", "BeatDrop .json or .m3u") { app.closeSheet(); import.launch(arrayOf("*/*")) }; MenuRow(R.drawable.ic_arrows_clockwise, "Scan this device", if (scan.at > 0) "${plural(scan.found, "song")} found last time" else null) { app.closeSheet(); if (g.scanner.allowed) g.scanner.scan() else permit.launch(g.scanner.permission) } } }
     }) {
         if (find != null) item("find") { Field(q, "Find in your library", Modifier.padding(horizontal = 20.dp), R.drawable.ic_magnifying_glass) { find = it } }

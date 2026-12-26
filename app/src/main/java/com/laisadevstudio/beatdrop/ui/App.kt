@@ -59,6 +59,7 @@ class AppState(val g: Graph, val nav: NavHostController, val scope: CoroutineSco
     fun playable(t: Track) = g.offline(t) || g.net.now.online
     fun play(list: List<Track>, index: Int, from: String? = null) {
         val t = list.getOrNull(index) ?: return
+        if (t.isPreview && g.settings.now.stripPreviews) { say("Preview songs are hidden. Choose a full track."); return }
         if (t.videoUrl != null) { video(t); return }
         if (!playable(t)) { say("You're offline. This song isn't downloaded."); return }
         if (engine.current?.track?.key == t.key) { engine.toggle(); return }
